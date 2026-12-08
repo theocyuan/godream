@@ -3,6 +3,7 @@ import type { ViewId } from "../types";
 
 const viewNames: Record<ViewId, string> = {
   overview: "个人语料概览",
+  memory: "经验记忆",
   corpus: "语料库",
   ideas: "重要思想",
   workflows: "工作流图谱",

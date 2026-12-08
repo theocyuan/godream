@@ -1,4 +1,5 @@
 import {
+  BrainCircuit,
   ChevronRight,
   GitBranch,
   LayoutGrid,
@@ -18,6 +19,7 @@ const navItems: {
   icon: typeof LayoutGrid;
 }[] = [
   { id: "overview", label: "概览", hint: "Overview", icon: LayoutGrid },
+  { id: "memory", label: "记忆", hint: "Memory", icon: BrainCircuit },
   { id: "corpus", label: "语料库", hint: "Corpus", icon: Library },
   { id: "ideas", label: "重要思想", hint: "Ideas", icon: Lightbulb },
   { id: "workflows", label: "工作流", hint: "Workflows", icon: GitBranch },
@@ -89,7 +91,7 @@ export function Sidebar({
           </span>
           <span className="config-copy">
             <strong>设置</strong>
-            <small>人物、语料与本地数据</small>
+            <small>人物、记忆与语料</small>
           </span>
           <ChevronRight size={14} />
         </button>
@@ -100,7 +102,7 @@ export function Sidebar({
           <ShieldCheck size={15} />
           <span>本地运行</span>
         </div>
-        <p>语料与会话只保存在这台电脑</p>
+        <p>语料与经验保存在这台电脑</p>
       </div>
 
     </aside>

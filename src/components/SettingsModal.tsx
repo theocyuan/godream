@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   ArrowRight,
+  BrainCircuit,
   Check,
   Code2,
+  Cpu,
   Database,
   Download,
   FileJson,
@@ -22,6 +24,9 @@ import {
 import type {
   CorpusState,
   ImportedFile,
+  MemoryProviderStatus,
+  MemorySettings,
+  MemoryState,
   PersonaProfile,
   SettingsPage,
 } from "../types";
@@ -42,6 +47,7 @@ const settingsPages: {
   icon: typeof User;
 }[] = [
   { id: "profile", label: "人物档案", hint: "身份与展示", icon: User },
+  { id: "memory", label: "经验记忆", hint: "会话与模型", icon: BrainCircuit },
   { id: "corpus", label: "语料配置", hint: "数据来源", icon: Database },
   { id: "data", label: "本地数据", hint: "导出与存储", icon: HardDrive },
 ];
@@ -55,6 +61,9 @@ export function SettingsModal({
   onImport,
   onResetDemo,
   onNotify,
+  memory,
+  memoryProviders,
+  onUpdateMemorySettings,
 }: {
   corpus: CorpusState;
   page: SettingsPage;
@@ -64,6 +73,9 @@ export function SettingsModal({
   onImport: (files: ImportedFile[], append: boolean) => Promise<boolean>;
   onResetDemo: () => void;
   onNotify: (message: string, tone?: "success" | "error") => void;
+  memory: MemoryState | null;
+  memoryProviders: MemoryProviderStatus[];
+  onUpdateMemorySettings: (settings: MemorySettings) => Promise<boolean>;
 }) {
   const [profile, setProfile] = useState(corpus.profile);
   const [profileDirty, setProfileDirty] = useState(false);
@@ -73,11 +85,19 @@ export function SettingsModal({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [loadingSource, setLoadingSource] = useState<string | null>(null);
+  const [memorySettings, setMemorySettings] = useState<MemorySettings>(
+    memory?.settings ?? { autoLearn: false, provider: "codex", model: "", scanDays: 7 },
+  );
+  const [memoryDirty, setMemoryDirty] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!profileDirty) setProfile(corpus.profile);
   }, [corpus.profile, profileDirty]);
+
+  useEffect(() => {
+    if (!memoryDirty && memory) setMemorySettings(memory.settings);
+  }, [memory, memoryDirty]);
 
   useEffect(() => {
     contentRef.current?.scrollTo({ top: 0 });
@@ -186,6 +206,23 @@ export function SettingsModal({
     }
   };
 
+  const updateMemory = <K extends keyof MemorySettings>(
+    key: K,
+    value: MemorySettings[K],
+  ) => {
+    setMemoryDirty(true);
+    setMemorySettings((current) => ({ ...current, [key]: value }));
+  };
+
+  const handleSaveMemory = async () => {
+    setBusy(true);
+    try {
+      if (await onUpdateMemorySettings(memorySettings)) setMemoryDirty(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const exportData = () => {
     const blob = new Blob([JSON.stringify(corpus, null, 2)], {
       type: "application/json",
@@ -200,26 +237,40 @@ export function SettingsModal({
   };
 
   const currentPage = settingsPages.find((item) => item.id === page)!;
+  const selectedProvider = memoryProviders.find((provider) => provider.id === memorySettings.provider);
+  const modelOptions = selectedProvider?.models ?? [];
   const saveLabel =
     page === "profile"
       ? "保存档案"
-      : page === "corpus"
-        ? "保存并分析"
-        : "完成";
+      : page === "memory"
+        ? "保存设置"
+        : page === "corpus"
+          ? "保存并分析"
+          : "完成";
   const saveDisabled =
-    page === "corpus" ? !files.length || busy : false;
+    busy || (page === "corpus"
+      ? !files.length
+      : page === "memory"
+        ? !memory || !memorySettings.model
+        : false);
   const footerHint =
     page === "profile"
       ? "档案保存后立即用于界面展示"
-      : page === "corpus"
-        ? files.length
-          ? `准备分析 ${files.length} 个文件`
-          : "先选择至少一个数据源"
-        : "语料与会话只保存在这台电脑";
+      : page === "memory"
+        ? "开启自动学习后，会话摘录将定期发送给所选模型"
+        : page === "corpus"
+          ? files.length
+            ? `准备分析 ${files.length} 个文件`
+            : "先选择至少一个数据源"
+          : "语料与会话保存在这台电脑";
 
   const handleFooterSave = () => {
     if (page === "profile") {
       handleSaveProfile();
+      return;
+    }
+    if (page === "memory") {
+      void handleSaveMemory();
       return;
     }
     if (page === "corpus") {
@@ -232,7 +283,7 @@ export function SettingsModal({
   return (
     <ModalShell
       title="设置"
-      subtitle="在一个入口中管理人物、语料与本地数据"
+      subtitle="在一个入口中管理人物、记忆、语料与本地数据"
       onClose={onClose}
       wide
       className="settings-modal"
@@ -315,6 +366,113 @@ export function SettingsModal({
                     rows={3}
                   />
                 </label>
+              </div>
+            </section>
+          )}
+
+          {page === "memory" && !memory && (
+            <section className="settings-section">请在 godream 桌面端配置经验记忆。</section>
+          )}
+          {page === "memory" && memory && (
+            <section className="settings-section">
+              <div className="settings-heading">
+                <div>
+                  <span>从会话中学习</span>
+                  <p>
+                    从已完成的 Codex 与 Claude Code 会话提炼候选经验。
+                  </p>
+                </div>
+              </div>
+
+              <div className="memory-settings-block">
+                <div className="memory-settings-title">
+                  <Cpu size={16} />
+                  <div>
+                    <strong>提炼模型</strong>
+                    <p>Codex 负责工具循环，专业模型请求可经本地路由转发。</p>
+                  </div>
+                </div>
+                <div className="provider-picker provider-picker-single">
+                  <div className="provider-option is-active">
+                    <span className="provider-icon codex">
+                      <SquareTerminal size={17} />
+                    </span>
+                    <span>
+                      <strong>Codex 订阅</strong>
+                      <small>{selectedProvider?.note ?? "正在检查 Codex 登录"}</small>
+                    </span>
+                    <i className={selectedProvider?.available ? "is-available" : "is-missing"} />
+                  </div>
+                </div>
+                <label className="memory-model-field">
+                  <span>Codex 订阅模型</span>
+                  <select value={memorySettings.model} onChange={(event) => updateMemory("model", event.target.value)}>
+                    {!modelOptions.includes(memorySettings.model) && <option value={memorySettings.model}>{memorySettings.model}</option>}
+                    {modelOptions.map((model) => <option value={model} key={model}>{model}</option>)}
+                  </select>
+                </label>
+                <div className="memory-route-note">
+                  <span>Codex Harness</span>
+                  <ArrowRight size={12} />
+                  <span>127.0.0.1 本地路由</span>
+                  <ArrowRight size={12} />
+                  <span>Codex 订阅模型</span>
+                </div>
+              </div>
+
+              <div className="memory-settings-block">
+                <div className="memory-settings-title">
+                  <BrainCircuit size={16} />
+                  <div>
+                    <strong>自动学习</strong>
+                    <p>godream 运行时每 15 分钟检查会话。已处理且未变化的会话会跳过。</p>
+                  </div>
+                  <button
+                    className={`settings-switch ${
+                      memorySettings.autoLearn ? "is-on" : ""
+                    }`}
+                    onClick={() =>
+                      updateMemory("autoLearn", !memorySettings.autoLearn)
+                    }
+                    role="switch"
+                    aria-label="自动学习"
+                    aria-checked={memorySettings.autoLearn}
+                  >
+                    <i />
+                  </button>
+                </div>
+
+                <div className="memory-range-row">
+                  <span>
+                    <strong>回看范围</strong>
+                    <small>按本地记录最近更新时间计算</small>
+                  </span>
+                  <div className="memory-range-options">
+                    {([7, 30] as const).map((days) => (
+                      <button
+                        key={days}
+                        className={
+                          memorySettings.scanDays === days ? "is-active" : ""
+                        }
+                        aria-pressed={memorySettings.scanDays === days}
+                        onClick={() => updateMemory("scanDays", days)}
+                      >
+                        {days} 天
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+              </div>
+
+              <div className="privacy-strip">
+                <ShieldCheck size={17} />
+                <div>
+                  <strong>模型接收的内容</strong>
+                  <p>
+                    所选模型会收到有限的用户和助手文字摘录。工具输出与推理内容留在原会话。
+                  </p>
+                </div>
               </div>
             </section>
           )}
@@ -509,7 +667,7 @@ export function SettingsModal({
                 <div className="settings-heading">
                   <div>
                     <span>本地数据</span>
-                    <p>godream 不上传语料。自动保存只发生在这台电脑。</p>
+                    <p>语料库在本机解析，并保存到应用数据目录。</p>
                   </div>
                   <span className="local-status">
                     <span />
@@ -585,7 +743,7 @@ export function SettingsModal({
             ) : (
               <SettingsSaveIcon />
             )}
-            {busy ? "正在分析" : saveLabel}
+            {busy ? (page === "corpus" ? "正在分析" : "正在保存") : saveLabel}
             {!busy && page !== "data" && <ArrowRight size={15} />}
           </button>
         </div>

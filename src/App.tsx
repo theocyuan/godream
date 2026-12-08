@@ -7,6 +7,10 @@ import { loadCorpus, saveCorpus } from "./lib/storage";
 import type {
   CorpusState,
   ImportedFile,
+  MemoryProviderStatus,
+  MemorySettings,
+  MemoryState,
+  MemoryStatus,
   PersonaProfile,
   SettingsPage,
   ViewId,
@@ -19,6 +23,7 @@ import { IdeasView } from "./components/IdeasView";
 import { WorkflowsView } from "./components/WorkflowsView";
 import { StudioView } from "./components/StudioView";
 import { SettingsModal } from "./components/SettingsModal";
+import { MemoryView } from "./components/MemoryView";
 
 type Toast = { id: number; message: string; tone?: "success" | "error" };
 
@@ -41,10 +46,38 @@ export default function App() {
   const [draftIdeaId, setDraftIdeaId] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [saving, setSaving] = useState(false);
+  const [memory, setMemory] = useState<MemoryState | null>(null);
+  const [memoryProviders, setMemoryProviders] = useState<MemoryProviderStatus[]>([]);
+  const [memoryLoadError, setMemoryLoadError] = useState("");
+  const desktop = window.corpusDesktop;
 
   useEffect(() => {
     loadCorpus().then(setCorpus);
   }, []);
+
+  useEffect(() => {
+    if (!desktop) return;
+    let cancelled = false;
+    const unsubscribe = desktop.onMemoryChanged(setMemory);
+    desktop.loadMemory().then((state) => {
+      if (!cancelled) setMemory(state);
+    }).catch(() => {
+      if (!cancelled) setMemoryLoadError("无法读取本地经验记忆");
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [desktop]);
+
+  useEffect(() => {
+    if (!desktop || (!settingsOpen && view !== "memory")) return;
+    let cancelled = false;
+    desktop.memoryProviders().then((providers) => {
+      if (!cancelled) setMemoryProviders(providers);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [desktop, settingsOpen, view]);
 
   const analysis = useMemo(
     () => (corpus ? analyzeCorpus(corpus.posts) : null),
@@ -70,6 +103,27 @@ export default function App() {
 
   const notify = (message: string, tone: Toast["tone"] = "success") => {
     setToast({ id: Date.now(), message, tone });
+  };
+
+  const updateMemorySettings = async (settings: MemorySettings) => {
+    if (!desktop) return false;
+    try {
+      await desktop.saveMemorySettings(settings);
+      notify("经验记忆设置已保存");
+      return true;
+    } catch {
+      notify("经验记忆设置保存失败", "error");
+      return false;
+    }
+  };
+
+  const updateMemoryStatus = async (id: string, status: Exclude<MemoryStatus, "pending">) => {
+    try {
+      await desktop?.reviewMemory(id, status);
+      notify(status === "accepted" ? "经验已保留" : "经验已忽略");
+    } catch {
+      notify("经验状态保存失败", "error");
+    }
   };
 
   const handleImport = async (
@@ -183,6 +237,20 @@ export default function App() {
               onCompose={handleCompose}
             />
           )}
+          {view === "memory" && (
+            memory && desktop ? (
+              <MemoryView
+                state={memory}
+                provider={memoryProviders.find((provider) => provider.id === memory.settings.provider)}
+                onLearn={() => desktop.runMemory().catch(() => notify("读取会话失败", "error"))}
+                onStop={() => desktop.stopMemory()}
+                onStatusChange={updateMemoryStatus}
+                onNotify={notify}
+              />
+            ) : (
+              <p>{memoryLoadError || (desktop ? "正在读取经验记忆…" : "请打开 godream 桌面端读取本机会话。")}</p>
+            )
+          )}
           {view === "ideas" && (
             <IdeasView
               corpus={corpus}
@@ -219,6 +287,9 @@ export default function App() {
           onImport={handleImport}
           onResetDemo={handleResetDemo}
           onNotify={notify}
+          memory={memory}
+          memoryProviders={memoryProviders}
+          onUpdateMemorySettings={updateMemorySettings}
         />
       )}
 

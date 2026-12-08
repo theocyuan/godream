@@ -1,10 +1,22 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
-const os = require("node:os");
 const path = require("node:path");
+const { createMemoryService } = require("./memory.cjs");
+const { sessionLocations } = require("./memory-sessions.cjs");
+const { createModelRouter } = require("./model-router.cjs");
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
 const corpusFile = () => path.join(app.getPath("userData"), "corpus.json");
+const router = createModelRouter();
+const memory = createMemoryService({
+  filePath: () => path.join(app.getPath("userData"), "memory.json"),
+  router,
+  onChange: (state) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.webContents.isDestroyed()) window.webContents.send("memory:changed", state);
+    }
+  },
+});
 
 async function createWindow() {
   const window = new BrowserWindow({
@@ -54,6 +66,13 @@ ipcMain.handle("corpus:save", async (_event, payload) => {
   await fs.writeFile(corpusFile(), JSON.stringify(payload, null, 2), "utf8");
   return { ok: true };
 });
+
+ipcMain.handle("memory:load", () => memory.get());
+ipcMain.handle("memory:settings", (_event, settings) => memory.saveSettings(settings));
+ipcMain.handle("memory:providers", () => memory.providers());
+ipcMain.handle("memory:run", () => memory.run());
+ipcMain.handle("memory:stop", () => memory.stop());
+ipcMain.handle("memory:review", (_event, id, status) => memory.review(id, status));
 
 ipcMain.handle("corpus:import", async () => {
   const result = await dialog.showOpenDialog({
@@ -173,20 +192,10 @@ ipcMain.handle("corpus:import-directory", async () => {
 
 ipcMain.handle("corpus:import-agent-sessions", async (_event, provider) => {
   if (provider !== "codex" && provider !== "claude") return [];
-  const home = os.homedir();
-  const roots =
-    provider === "codex"
-      ? [
-          path.join(process.env.CODEX_HOME || path.join(home, ".codex"), "sessions"),
-          path.join(
-            process.env.CODEX_HOME || path.join(home, ".codex"),
-            "archived_sessions",
-          ),
-        ]
-      : [path.join(home, ".claude", "projects")];
+  const locations = sessionLocations().filter((location) => location.source === provider);
 
   const files = [];
-  for (const root of roots) {
+  for (const { root } of locations) {
     files.push(
       ...(await collectFiles(root, {
         provider,
@@ -203,11 +212,20 @@ ipcMain.handle("app:reveal-data", async () => {
   shell.showItemInFolder(corpusFile());
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  await router.start().catch((error) => {
+    console.warn("Local model router failed to start", error.message);
+  });
+  memory.startScheduler();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on("before-quit", () => {
+  memory.dispose();
+  void router.close();
 });
 
 app.on("window-all-closed", () => {

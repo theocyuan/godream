@@ -1,5 +1,12 @@
 import { demoCorpus } from "../data/demo";
-import type { CorpusState, ImportedFile } from "../types";
+import type {
+  CorpusState,
+  ImportedFile,
+  MemoryProviderStatus,
+  MemorySettings,
+  MemoryState,
+  MemoryStatus,
+} from "../types";
 
 declare global {
   interface Window {
@@ -10,6 +17,13 @@ declare global {
       importDirectory: () => Promise<ImportedFile[]>;
       importAgentSessions: (provider: "codex" | "claude") => Promise<ImportedFile[]>;
       revealData: () => Promise<void>;
+      loadMemory: () => Promise<MemoryState>;
+      saveMemorySettings: (settings: MemorySettings) => Promise<MemoryState>;
+      memoryProviders: () => Promise<MemoryProviderStatus[]>;
+      runMemory: () => Promise<MemoryState>;
+      stopMemory: () => Promise<void>;
+      reviewMemory: (id: string, status: Exclude<MemoryStatus, "pending">) => Promise<MemoryState>;
+      onMemoryChanged: (listener: (state: MemoryState) => void) => () => void;
     };
   }
 }

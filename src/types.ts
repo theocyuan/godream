@@ -2,12 +2,13 @@ export type SourceKind = "x" | "jike" | "notes" | "codex" | "claude";
 
 export type ViewId =
   | "overview"
+  | "memory"
   | "corpus"
   | "ideas"
   | "workflows"
   | "studio";
 
-export type SettingsPage = "profile" | "corpus" | "data";
+export type SettingsPage = "profile" | "memory" | "corpus" | "data";
 
 export interface PostMetrics {
   likes?: number;
@@ -131,4 +132,80 @@ export interface DraftOptions {
   platform: "x" | "jike";
   tone: "observe" | "sharp" | "story";
   length: "short" | "medium" | "long";
+}
+
+export type MemoryKind =
+  | "workflow"
+  | "decision"
+  | "pitfall"
+  | "preference";
+
+export type MemoryStatus = "pending" | "accepted" | "ignored";
+
+export type MemoryProvider = "codex" | "opencode";
+
+export interface MemoryEvidence {
+  sessionId: string;
+  source: "codex" | "claude";
+  title: string;
+  project?: string;
+  line?: number;
+  role?: "user" | "assistant";
+  occurredAt: string;
+  quote: string;
+}
+
+export interface ExperienceMemory {
+  id: string;
+  kind: MemoryKind;
+  title: string;
+  summary: string;
+  condition?: string;
+  steps: string[];
+  status: MemoryStatus;
+  evidence: MemoryEvidence[];
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MemorySettings {
+  autoLearn: boolean;
+  provider: MemoryProvider;
+  model: string;
+  scanDays: 7 | 30;
+}
+
+export interface MemoryRunRecord {
+  at: string;
+  processed: number;
+  added: number;
+  stopped: boolean;
+  error?: string;
+}
+
+export interface MemorySourceStatus {
+  source: "codex" | "claude";
+  sessionCount: number;
+  lastSessionAt?: string;
+}
+
+export interface MemoryState {
+  settings: MemorySettings;
+  memories: ExperienceMemory[];
+  processedCount: number;
+  sources: MemorySourceStatus[];
+  lastRun?: MemoryRunRecord;
+  progress?: {
+    phase: "scanning" | "extracting";
+    processed: number;
+    added: number;
+  };
+}
+
+export interface MemoryProviderStatus {
+  id: MemoryProvider;
+  available: boolean;
+  models: string[];
+  note: string;
 }
