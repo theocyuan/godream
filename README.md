@@ -7,7 +7,7 @@
 - 本地目录：递归读取 Markdown、TXT、JSON、JSONL、CSV、YAML、HTML 等文本资产
 - Codex 会话：读取 `~/.codex/sessions` 与 `~/.codex/archived_sessions`，只提取用户自己的消息
 - Claude Code 会话：读取 `~/.claude/projects` 中 JSONL 的用户消息
-- 经验记忆：从 Codex、Claude Code 会话中增量提炼带证据的候选经验，确认后可搜索和复制
+- 经验记忆：从 Codex、Claude Code 会话中增量提炼带证据的候选经验，提示词可在页面配置，确认后可搜索和复制
 - 归档文件：支持 X `tweets.js`、即刻 JSON / CSV、Markdown / TXT
 - 分析产出：主题分布、重要思想、最重要行动、可复用工作流、对应原始证据
 - 内容创作：基于观点生成 X / 即刻草稿，支持语气、长度与实时预览

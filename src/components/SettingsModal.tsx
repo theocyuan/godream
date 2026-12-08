@@ -86,7 +86,7 @@ export function SettingsModal({
   const [notice, setNotice] = useState("");
   const [loadingSource, setLoadingSource] = useState<string | null>(null);
   const [memorySettings, setMemorySettings] = useState<MemorySettings>(
-    memory?.settings ?? { autoLearn: false, provider: "codex", model: "", scanDays: 7 },
+    memory?.settings ?? { autoLearn: false, provider: "codex", model: "", scanDays: 7, prompt: "" },
   );
   const [memoryDirty, setMemoryDirty] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -251,7 +251,7 @@ export function SettingsModal({
     busy || (page === "corpus"
       ? !files.length
       : page === "memory"
-        ? !memory || !memorySettings.model
+        ? !memory || !memorySettings.model || !memorySettings.prompt.trim()
         : false);
   const footerHint =
     page === "profile"
@@ -418,6 +418,42 @@ export function SettingsModal({
                   <ArrowRight size={12} />
                   <span>Codex 订阅模型</span>
                 </div>
+              </div>
+
+              <div className="memory-settings-block">
+                <div className="memory-settings-title">
+                  <FileText size={16} />
+                  <div>
+                    <strong>提炼提示词</strong>
+                    <p>
+                      页面保存的完整指令模板。<code>{"{{session_json}}"}</code>
+                      会在每次运行时替换为当前会话片段。
+                    </p>
+                  </div>
+                  <button
+                    className="ghost-button compact memory-prompt-reset"
+                    onClick={() => updateMemory("prompt", memory.defaultPrompt)}
+                    disabled={memorySettings.prompt === memory.defaultPrompt}
+                  >
+                    <RotateCcw size={12} />
+                    恢复默认
+                  </button>
+                </div>
+                <label className="memory-prompt-field">
+                  <textarea
+                    value={memorySettings.prompt}
+                    onChange={(event) => updateMemory("prompt", event.target.value)}
+                    rows={12}
+                    maxLength={20000}
+                    spellCheck={false}
+                    aria-label="提炼提示词"
+                  />
+                  <small>
+                    {memorySettings.prompt.length} / 20000 字
+                    {!memorySettings.prompt.includes("{{session_json}}") &&
+                      " · 未包含占位符，会话片段会自动追加到末尾"}
+                  </small>
+                </label>
               </div>
 
               <div className="memory-settings-block">

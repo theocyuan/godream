@@ -174,6 +174,7 @@ export interface MemorySettings {
   provider: MemoryProvider;
   model: string;
   scanDays: 7 | 30;
+  prompt: string;
 }
 
 export interface MemoryRunRecord {
@@ -194,6 +195,7 @@ export interface MemoryState {
   settings: MemorySettings;
   memories: ExperienceMemory[];
   processedCount: number;
+  defaultPrompt: string;
   sources: MemorySourceStatus[];
   lastRun?: MemoryRunRecord;
   progress?: {

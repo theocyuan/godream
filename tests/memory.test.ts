@@ -58,6 +58,17 @@ describe("experience memory", () => {
     for (const privateText of ["console log to keep local", "injected context", sampleCredential, "/Users/demo"]) {
       expect(prompt).not.toContain(privateText);
     }
+    const custom = buildPrompt(
+      session.excerpts,
+      "只提炼用户偏好。\n{{session_json}}\n输出 JSON。",
+    );
+    expect(custom).toContain("只提炼用户偏好");
+    expect(custom).toContain('"line":3');
+    expect(custom).toContain("输出 JSON");
+    expect(custom).not.toContain("{{session_json}}");
+    const withoutPlaceholder = buildPrompt(session.excerpts, "只提炼踩坑。");
+    expect(withoutPlaceholder).toContain("只提炼踩坑");
+    expect(withoutPlaceholder).toContain("会话片段（JSON 数据）：");
   });
 
   it("defers active sessions and reads Claude text without tool or subagent records", async () => {
@@ -123,13 +134,21 @@ describe("experience memory", () => {
     });
     const service = createService();
     expect((await service.get()).settings.autoLearn).toBe(true);
-    await service.saveSettings({ provider: "codex", model: "codex/gpt-6-luna", scanDays: 7 });
+    const customPrompt = "只从用户明确纠正中提炼。\n{{session_json}}";
+    await service.saveSettings({
+      autoLearn: false,
+      provider: "codex",
+      model: "codex/gpt-6-luna",
+      scanDays: 7,
+      prompt: customPrompt,
+    });
     const learned = await service.run();
     expect(learned.lastRun).toMatchObject({ processed: 1, added: 1 });
     await service.review(learned.memories[0].id, "accepted");
 
     const reopened = createService();
     expect((await reopened.get()).memories[0].status).toBe("accepted");
+    expect((await reopened.get()).settings.prompt).toBe(customPrompt);
     expect((await reopened.run()).lastRun).toMatchObject({ processed: 0, added: 0 });
     expect((await reopened.get()).processedCount).toBe(1);
   });

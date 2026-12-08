@@ -326,6 +326,15 @@
   line-height: 1.5;
 }
 
+.memory-settings-title code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #e9eee9;
+  color: #476154;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.92em;
+}
+
 .provider-picker {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -402,6 +411,41 @@
   padding: 3px 6px;
   border-radius: 5px;
   background: #edf3ee;
+}
+
+.memory-prompt-reset {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.memory-prompt-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.memory-prompt-field textarea {
+  width: 100%;
+  min-height: 210px;
+  padding: 11px 12px;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: #363a34;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.memory-prompt-field textarea:focus {
+  border-color: #839a8d;
+  outline: 2px solid rgba(83, 121, 100, 0.13);
+}
+
+.memory-prompt-field small {
+  color: #8f9189;
+  font-size: 9px;
 }
 
 .settings-switch {

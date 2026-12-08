@@ -2,11 +2,18 @@ const { randomUUID } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { codexModel, extractCandidates, providerStatus } = require("./memory-harness.cjs");
+const { DEFAULT_MEMORY_PROMPT } = require("./memory-prompt.cjs");
 const { discoverSessions, readSession } = require("./memory-sessions.cjs");
 
 const CHECK_INTERVAL = 15 * 60 * 1000;
 const BATCH_SIZE = 6;
-const DEFAULT_SETTINGS = { autoLearn: true, provider: "codex", model: "codex/gpt-6-luna", scanDays: 7 };
+const DEFAULT_SETTINGS = {
+  autoLearn: true,
+  provider: "codex",
+  model: "codex/gpt-6-luna",
+  scanDays: 7,
+  prompt: DEFAULT_MEMORY_PROMPT,
+};
 
 function normalizeSettings(settings) {
   const model = typeof settings?.model === "string" ? settings.model.trim() : "";
@@ -16,6 +23,9 @@ function normalizeSettings(settings) {
     provider: "codex",
     model: validModel ? model : DEFAULT_SETTINGS.model,
     scanDays: settings?.scanDays === 30 ? 30 : 7,
+    prompt: typeof settings?.prompt === "string" && settings.prompt.trim()
+      ? settings.prompt.trim()
+      : DEFAULT_MEMORY_PROMPT,
   };
 }
 
@@ -75,6 +85,7 @@ function createMemoryService({ filePath, onChange, router, extract = extractCand
       memories: state.memories,
       sources: state.sources,
       processedCount: Object.keys(state.processed).length,
+      defaultPrompt: DEFAULT_MEMORY_PROMPT,
       lastRun: state.lastRun,
       progress,
     };
@@ -192,6 +203,7 @@ function createMemoryService({ filePath, onChange, router, extract = extractCand
     },
     async saveSettings(input) {
       const settings = normalizeSettings(input);
+      if (settings.prompt.length > 20000) throw new Error("提示词不能超过 20000 字。");
       if (typeof input?.model === "string" && input.model.trim() && !settings.model) {
         throw new Error("请输入可用的模型名称。");
       }
